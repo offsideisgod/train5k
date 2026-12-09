@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Train to 5k">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Train to 5k</title>
+<meta name="description" content="A simple personal training app that walks through an 11-week walk-run plan to 5k alongside upper body, lower body and full body gym sessions. Tap a workout, see the exercises and the run that goes with it, then log it as done. A week calendar of numbered days shows ticks for each logged session, like a running coach app.">
+<style>
+/* VOICE: calm coach, direct, one thing to do at a time
+   IDEA: a running track lane card – the athletics oval, lane lines, start line
+   PICTURE: the week's target drawn as a track progress bar; the session itself is the screen
+   COLOUR and TYPE: black and white only, greys for quiet text; Barlow Condensed titles, Barlow text
+   LAYOUT: single phone column, max 560px, sticky Done bar at the bottom of a session */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--card:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#0a0a0a,#f5f5f5);--mute:light-dark(#6b6b6b,#9a9a9a);--line:light-dark(#e0e0e0,#2a2a2a);--red:var(--ink);--navy:var(--ink);--soft:light-dark(#efefef,#1f1f1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif;margin:0;line-height:1.05;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 16px 120px}
+body{-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}textarea{-webkit-user-select:text;user-select:text}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+.top h1{font-size:36px}
+.top .day{font:600 15px -apple-system,system-ui,sans-serif;color:var(--mute);white-space:nowrap}
+.target{background:var(--navy);color:var(--bg);border-radius:18px;padding:16px 18px 18px;margin-bottom:18px}
+.target h2{font-size:22px;margin-bottom:4px}
+.target p{margin:0 0 12px;font-size:14px;opacity:.85}
+.lane{display:grid;grid-template-columns:5.5em 1fr 2.6em;align-items:center;gap:10px;margin-top:8px;font-size:14px}
+.bar{height:12px;border-radius:12px;background:rgba(127,127,127,.35);overflow:hidden;position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--bg);border-radius:12px;transition:width .5s}
+.bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed rgba(127,127,127,.7)}
+.pick{display:grid;gap:12px}
+.btn{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;min-height:84px;border-left:8px solid var(--red)}
+.btn h3{font-size:28px}
+.btn small{grid-column:1;color:var(--mute);font-size:14px}
+.btn .tag{grid-row:1/3;grid-column:2;font:700 22px -apple-system,system-ui,sans-serif;background:var(--soft);color:var(--red);border-radius:12px;padding:8px 12px;text-align:center;line-height:1}
+.btn .tag span{display:block;font:500 11px -apple-system,system-ui,sans-serif;letter-spacing:0}
+.btn.home{border-left-color:var(--line);min-height:64px}.btn.home h3{font-size:22px}
+.next{margin:6px 0 0;font-size:14px}
+.link{background:none;border:0;color:var(--red);text-decoration:underline;padding:8px 0;min-height:44px}
+</style>
+<main class="wrap" id="home" style="padding-bottom:0">
+  <div class="top"><h1 id="wkTitle">Week 1 of 11</h1><span class="day" id="dayLbl">Day 1</span></div>
+  <section class="target" id="target" aria-label="This week's target">
+    <h2 id="tgtTitle">This week: 2 workouts + 2 runs</h2>
+    <p id="tgtNote">Day 1 starts when you log your first session.</p>
+    <div class="lane"><span>Workouts</span><div class="bar"><i id="bw" style="width:0"></i></div><b id="nw">0/2</b></div>
+    <div class="lane"><span>Runs</span><div class="bar"><i id="br" style="width:0"></i></div><b id="nr">0/2</b></div>
+    <p class="next" id="nextLine" hidden></p>
+    <button class="link" id="advance" hidden style="color:inherit">Start next week now</button>
+  </section>
+  <div class="pick" id="pick"></div>
+</main>
+
+<style>
+.cal{max-width:560px;margin:0 auto;padding:0 16px calc(60px + env(safe-area-inset-bottom))}
+.cal h2{font-size:26px;margin:26px 0 10px}
+.wkrow{margin-bottom:12px}
+.wkrow .lbl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-bottom:4px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.d{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:58px;padding:4px;text-align:center;font-size:12px;color:var(--mute)}
+.d b{display:block;font:600 13px -apple-system,system-ui,sans-serif;color:var(--ink)}
+.d.done{background:var(--soft);border-color:var(--ink)}
+.d.today{outline:2px solid var(--ink);outline-offset:-2px}
+.d .tk{display:block;color:var(--red);font-weight:700;font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+.foot{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px;font-size:14px}
+.foot button{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:44px;padding:0}
+#sync{font-size:13px}
+</style>
+<section class="cal" id="calWrap">
+  <h2>This week</h2>
+  <div id="cal"><p class="muted">Your days will appear here once you log your first session.</p></div>
+  <button class="btn home" id="openCal" style="margin-top:14px"><h3>Full calendar</h3><small>Every week so far, day by day</small></button>
+  <div class="foot"><button id="undo">Undo last log</button><button id="backup">Back up / restore</button><button id="reset">Reset plan</button></div>
+</section>
+
+<style>
+.sess{display:none}
+.sess.on{display:block}
+.back{background:none;border:0;padding:8px 0;min-height:44px;color:var(--mute);font-weight:600}
+.sess h1{font-size:42px;margin:4px 0 4px}
+.sub{color:var(--mute);margin:0 0 16px}
+.run{background:var(--navy);color:var(--bg);border-radius:18px;padding:16px 18px;margin:14px 0}
+.run h2{font-size:24px;margin-bottom:8px}
+.run .main{font:700 26px/1.15 -apple-system,system-ui,sans-serif;margin:6px 0}
+.run ul{margin:6px 0 0;padding-left:18px;font-size:14px;opacity:.9}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 18px;margin:14px 0}
+.ex{padding:10px 0;border-bottom:1px solid var(--line)}
+.ex:last-child{border-bottom:0}
+.ex b{font-weight:600}
+.ex .det{color:var(--ink)}
+.ex .nt{display:block;color:var(--mute);font-size:14px;margin-top:2px}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.dock .in{max-width:560px;margin:0 auto;display:grid;gap:10px}
+.toggles{display:flex;gap:10px;flex-wrap:wrap}
+.tg{flex:1 1 140px;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;font-size:15px}
+.tg input{width:22px;height:22px;accent-color:var(--red)}
+.log{background:var(--ink);color:var(--bg);border:0;border-radius:14px;min-height:54px;font:700 22px -apple-system,system-ui,sans-serif}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.modal.on{display:flex}
+.modal .box{background:var(--card);border-radius:18px;padding:20px;max-width:380px;width:100%}
+.modal h2{font-size:26px;margin-bottom:6px}
+.modal .row{display:flex;gap:10px;margin-top:16px}
+.modal .row button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+.modal .row .go{background:var(--ink);color:var(--bg);border:0;font-weight:600}
+</style>
+<main class="wrap sess" id="sess">
+  <button class="back" id="back">‹ Back</button>
+  <h1 id="sTitle">Upper Body</h1>
+  <p class="sub" id="sSub"></p>
+  <div id="sBody"></div>
+</main>
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 18px}
+.stat{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font:700 30px/1 -apple-system,system-ui,sans-serif}
+.stat span{font-size:13px;color:var(--mute)}
+.wk{border:1px solid var(--line);border-radius:18px;padding:14px 14px 10px;margin-bottom:14px}
+.wk.now{border:2px solid var(--ink)}
+.wk h2{font-size:24px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.wk h2 small{font:500 14px -apple-system,system-ui,sans-serif;color:var(--mute);white-space:nowrap}
+.wk .meta{font-size:14px;color:var(--mute);margin:2px 0 10px}
+.wk ul{list-style:none;margin:10px 0 0;padding:0}
+.wk li{display:grid;grid-template-columns:4.2em 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.wk li b{font-weight:600}
+.wk li .rn{display:block;color:var(--mute);font-size:14px}
+</style>
+<main class="wrap sess" id="calv">
+  <button class="back" id="calBack">‹ Back</button>
+  <h1>Calendar</h1>
+  <div class="stats" id="stats"></div>
+  <div id="calFull"></div>
+</main>
+<div class="dock" id="dock" hidden>
+  <div class="in">
+    <div class="toggles" id="toggles"></div>
+    <button class="log" id="logBtn">Done – log it</button>
+  </div>
+</div>
+<div class="modal" id="bk" role="dialog" aria-modal="true"><div class="box"><h2>Back up / restore</h2><p class="muted">Copy this text somewhere safe (Notes works). To restore, paste a backup here and tap Restore.</p><textarea id="bkT" rows="6" style="width:100%;font:13px ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink)"></textarea><p class="muted" id="bkMsg" style="min-height:1.4em;margin:6px 0 0"></p><div class="row"><button id="bkClose">Close</button><button id="bkCopy">Copy</button><button class="go" id="bkRestore">Restore</button></div></div></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box"><h2 id="mT"></h2><p id="mP" class="muted"></p><div class="row"><button id="mNo">Cancel</button><button class="go" id="mYes">OK</button></div></div></div>
+
+<script>
+{
+const RUNS=[
+['6 × (2:30 run / 90 s walk)','6 × (2 min run / 1 min walk)','5 × (2 min run / 1 min walk)'],
+['5 × (3:30 run / 90 s walk)','5 × (2:30 run / 1 min walk)','6 × (2 min run / 1 min walk)'],
+['5 × (4 min run / 90 s walk)','4 × (3:30 run / 1 min walk)','5 × (2:30 run / 1 min walk)'],
+['4 × (5 min run / 2 min walk)','4 × (4 min run / 1 min walk)','4 × (3 min run / 1 min walk)'],
+['3 × (7 min run / 2 min walk)','3 × (5 min run / 1 min walk)',null],
+['3 × (6 min run / 2 min walk)','Optional: 3 × (4 min run / 1 min walk)',null],
+['2 × (10 min run / 2 min walk)','3 × (6 min run / 1 min walk) + 4 strides','3 × (5 min run / 1 min walk)'],
+['20 min nonstop','3 × (6 min run / 1 min walk) + 4 strides','2 × (8 min run / 1 min walk)'],
+['25 min nonstop','15 min easy + 4 strides','15 min easy'],
+['30 min nonstop','20 min easy + 4 strides','15 min easy'],
+['20 min easy','15 min easy + 4 strides','5k nonstop at easy pace']];
+const WKNOTE={5:'Revision week: no Run C.',6:'Exam week: keep it light. Upper + Run A and Lower + Run B is plenty.',11:'Final week: Run C is your 5k.'};
+const W={
+upper:{t:'Upper Body',run:0,order:'after',g:[
+ [['Lat Pulldown','3x10–12, 75s rest'],['Dumbbell Bench Press','3x8–12, 75s rest'],['Chest-Supported Row','3x10–12, 75s rest','Lying face-down keeps the weight off your lower back.'],['Half-Kneeling Landmine Press','3x8–10/side, 60s rest'],['Face Pulls','2x15, 45s rest'],['Farmer\'s Carry','3x20–30m, 60s rest','Moderately heavy. Walk tall, ribs down, shoulders back.']],
+ [['Shoulder External Rotation','1x15'],['Trap 3 Raise','2x10, 30s rest'],['Pullover','2x15, 45s rest'],['Pallof Press','3x10/side, 30s rest'],['Deadbugs','4x20, 30s rest']]]},
+lower:{t:'Lower Body',run:1,order:'before',g:[
+ [['Warm-up','Foam roll quads, hip flexors, TFL, glutes → Couch Stretch 1 min/side → Hip CARs 5 each way → Banded Psoas March 10m']],
+ [['Barbell Hip Thrust','3x12, 60s rest','Build to 3x15, then add weight and drop back to 12.'],['Single-Leg RDL','3x10/side, 45s rest'],['Full-Range Split Squat','2x10/side, 60s rest','From week 7, swap in Barbell Reverse Lunge 3x8–10/side.'],['Reverse Step-Up','2x25, 45s rest'],['Ball Bridge + Hamstring Curl','4x12, 30s rest'],['Standing Cable Hip Abduction','3x12–15/side, 30s rest','Side of the leg. Trunk still, don\'t lean away. Band if the cable is taken.'],['Copenhagen Progression','3x20–30s/side, 30s rest','Hold → Raises → long lever on the ball → Dips.']],
+ [['Back Extension','Current stage','Single-leg iso 1 min/side → 1x30 → 1x20 single-leg → 1x10 weighted.'],['Resisted Crab Walks + Clamshells','4x12 each, back to back, 30s rest'],['Calf block (Knee Zero)','Tib Raise 25 → FHL Calf Raise 25 → Tib Raise 25 → KOT Calf Raise 25','3 seconds down on every calf raise.']]]},
+full:{t:'Full Body',run:2,order:'after',g:[
+ [['Warm-up','Hip 90/90 into Extension 2x8/side → Hip CARs 5 each way']],
+ [['ATG Split Squat','5x5/side, 60s rest'],['KOT Squat','5x5, 60s rest'],['Patrick Step-Up','2x15/side, 30s rest'],['Kettlebell High-Knee Step-Up','3x8/side, 45s rest','Drive the other knee above hip height, hold 1–2 s, step down slowly.'],['Push-Ups','3x10–15, 60s rest'],['Single-Arm Dumbbell Row','3x10–12/side, 60s rest'],['Cable Hip Flexion','3x10–12/side, 30s rest','Short on time? Drop this one.']],
+ [['Fire Hydrants','1x10/side'],['Hip Abduction (side-lying)','1x10/side'],['90/90 Heel-to-Ankle Rotation','1x10/side'],['Outer Hip Dropset','30s at each step'],['Loaded Butterfly','2x1 min'],['Pigeon Strength (bench)','1x20/side']],
+ [['Single-Leg Hip Extension','3x12, 30s rest'],['Hip Flexor Kickout','2x5/side'],['Woodchoppers','3x10/side, 30s rest'],['Side Plank with Abduction','3x10/side, 30s rest'],['QL Side Bend','2x12/side'],['Back Extension','1 set at your current stage'],['Elephant Walk','30/leg']]]},
+home:{t:'Home Mobility',run:null,g:[
+ [['The Bend','']],
+ [['Cat–Camel','2x10, slow'],['Knees-to-Chest Rocks','2x10'],['Child\'s Pose with breathing','3 x 5 slow breaths','Gentle and pain-free, no weight.']],
+ [['Couch Stretch','2x1 min/side'],['Fire Hydrants','1x10/side'],['Hip Abduction (side-lying)','1x10/side'],['90/90 Heel-to-Ankle Rotation','1x10/side'],['Outer Hip Dropset','30s at each step'],['Loaded Butterfly','2x1 min','A backpack or books work as the load.']],
+ [['Knee-to-Wall Ankle Rocks','2x15/side'],['Bent-Knee Calf Hold','4x45s/side, on a step','Good for the Achilles.'],['Foam Roll','Calves, glutes, quads']]]}};
+const LET=['A','B','C'],KEY='train5k.v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const fresh=()=>({start:null,week:1,blockStart:1,logs:[],history:[],done:false});
+let S=fresh(),cur=null;
+try{const l=localStorage.getItem(KEY);if(l)S=Object.assign(fresh(),JSON.parse(l))}catch(e){}
+const today=()=>S.start?Math.round((parse(ymd(new Date()))-parse(S.start))/864e5)+1:1;
+const runFor=(w,k)=>W[k].run==null?null:RUNS[w-1][W[k].run];
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
+function block(from){return S.logs.filter(l=>l.day>=from&&l.day<=from+6)}
+function counts(from){const b=block(from);return{w:b.filter(l=>l.w&&l.k!=='home').length,r:b.filter(l=>l.r).length}}
+function roll(){
+  if(!S.start)return false;let ch=false;const d=today();
+  while(d>S.blockStart+6){const c=counts(S.blockStart),pass=c.w>=2&&c.r>=2;
+    S.history.push({wk:S.week,from:S.blockStart,pass});if(pass&&S.week<11)S.week++;S.blockStart+=7;ch=true}
+  return ch}
+function render(){
+  const d=today(),c=counts(S.blockStart);
+  $('wkTitle').textContent=S.done?'5k done':'Week '+S.week+' of 11';
+  $('dayLbl').textContent=S.start?'Day '+d:'Day 1';
+  $('bw').style.width=Math.min(100,c.w*50)+'%';$('br').style.width=Math.min(100,c.r*50)+'%';
+  $('nw').textContent=c.w+'/2';$('nr').textContent=c.r+'/2';
+  const end=S.blockStart+6,met=c.w>=2&&c.r>=2;
+  $('tgtNote').textContent=!S.start?'Day 1 starts when you log your first session.':(WKNOTE[S.week]?WKNOTE[S.week]+' ':'')+'This week runs Day '+S.blockStart+'–'+end+'.';
+  const nl=$('nextLine');nl.hidden=!S.start||S.done;
+  nl.textContent=met?'Target met. Week '+Math.min(11,S.week+1)+' starts after Day '+end+'.':'Miss the target by Day '+end+' and this week repeats. That\'s normal.';
+  $('advance').hidden=!(met&&S.week<11&&!S.done);
+  $('pick').innerHTML=['upper','lower','full'].map(k=>{const r=runFor(S.week,k);
+    return '<button class="btn" data-k="'+k+'"><h3>'+W[k].t+'</h3><small>'+(r?'Run '+LET[W[k].run]+': '+esc(r):'No run this week')+'</small><span class="tag">'+(r?LET[W[k].run]:'–')+'<span>run</span></span></button>'}).join('')
+    +'<button class="btn home" data-k="home"><h3>Home Mobility &amp; Rehab</h3><small>Optional · doesn\'t count toward the target</small></button>';
+  renderCal()}
+function renderCal(){
+  if(!S.start){$('cal').innerHTML='<p class="muted">Your days will appear here once you log your first session.</p>';return}
+  const rows=[{wk:S.week,from:S.blockStart,res:'Days '+S.blockStart+'–'+(S.blockStart+6)}];
+  $('cal').innerHTML=rows.map(r=>'<div class="wkrow"><div class="lbl"><span>Week '+r.wk+'</span><span>'+r.res+'</span></div>'+grid(r.from)+'</div>').join('')}
+const NAME={upper:'Upper Body',lower:'Lower Body',full:'Full Body',home:'Home Mobility'},AB={upper:'U',lower:'L',full:'F',home:'H'};
+function grid(from){const d=today();return '<div class="days">'+Array.from({length:7},(_,i)=>{const n=from+i,ls=S.logs.filter(l=>l.day===n);
+  const t=ls.map(l=>'✓'+(l.w?AB[l.k]:'')+(l.r?LET[W[l.k].run]:'')).join(' ');
+  return '<div class="d'+(ls.length?' done':'')+(n===d?' today':'')+'"><b>Day '+n+'</b><span class="tk">'+t+'</span></div>'}).join('')+'</div>'}
+function renderFull(){
+  const runs=S.logs.filter(l=>l.r).length,wo=S.logs.filter(l=>l.w&&l.k!=='home').length;
+  $('stats').innerHTML='<div class="stat"><b>'+(S.start?today():0)+'</b><span>days in</span></div><div class="stat"><b>'+wo+'</b><span>workouts</span></div><div class="stat"><b>'+runs+'</b><span>runs</span></div>';
+  if(!S.start){$('calFull').innerHTML='<p class="muted">Nothing logged yet. Day 1 starts with your first session.</p>';return}
+  const rows=S.history.map(h=>({wk:h.wk,from:h.from,res:h.pass?(h.early?'Moved on early ✓':'Passed ✓'):'Repeated',now:false})).concat([{wk:S.week,from:S.blockStart,res:'This week',now:true}]);
+  $('calFull').innerHTML=rows.reverse().map(r=>{const ls=S.logs.filter(l=>l.day>=r.from&&l.day<=r.from+6).sort((a,b)=>a.day-b.day||a.ts-b.ts);
+    const c=counts(r.from);
+    return '<section class="wk'+(r.now?' now':'')+'"><h2>Week '+r.wk+' <small>'+r.res+'</small></h2><p class="meta">Days '+r.from+'–'+(r.from+6)+' · '+c.w+(c.w===1?' workout':' workouts')+' · '+c.r+(c.r===1?' run':' runs')+'</p>'+grid(r.from)+
+    (ls.length?'<ul>'+ls.map(l=>{const rt=l.r?RUNS[l.wk-1][W[l.k].run]:null;
+      return '<li><b>Day '+l.day+'</b><span>'+(l.w?NAME[l.k]:'')+(l.w&&l.r?' + ':'')+(l.r?'Run '+LET[W[l.k].run]:'')+(rt?'<span class="rn">'+esc(rt)+'</span>':'')+'</span></li>'}).join('')+'</ul>':'<p class="muted" style="margin:10px 0 4px">Nothing logged this week.</p>')+'</section>'}).join('')}
+function showCal(){renderFull();$('home').style.display='none';$('calWrap').style.display='none';$('calv').classList.add('on');scrollTo(0,0)}
+function hideCal(){$('calv').classList.remove('on');$('home').style.display='';$('calWrap').style.display='';render();scrollTo(0,0)}
+function openS(k){
+  cur=k;const w=W[k],r=runFor(S.week,k);
+  $('sTitle').textContent=w.t;
+  $('sSub').textContent=k==='home'?'25–30 min · no equipment needed':'Week '+S.week+' · Day '+today()+(r?' · with Run '+LET[w.run]:'');
+  const run=r?'<section class="run"><h2>Run '+LET[w.run]+(w.order==='before'?' · do this first':' · after the workout')+'</h2>'+
+    '<div class="main">'+esc(r)+'</div><ul><li>Warm-up: 5 min brisk walk + calf hold 3 × 30–45 s per leg</li><li>Easy pace: 4–5/10, about 8.5–9 km/h. Harder? Lengthen the walks.</li>'+
+    (/strides/.test(r)?'<li>Strides: 15 s smooth and quick, full walk back between each.</li>':'')+'<li>Cool-down: 5 min walk</li></ul></section>':'';
+  const groups=w.g.map(g=>'<div class="grp">'+g.map(e=>'<div class="ex"><b>'+esc(e[0])+'</b>'+(e[1]?' <span class="det">— '+esc(e[1])+'</span>':'')+(e[2]?'<span class="nt">'+esc(e[2])+'</span>':'')+'</div>').join('')+'</div>').join('');
+  $('sBody').innerHTML=(w.order==='before'?run+groups:groups+run);
+  $('toggles').innerHTML='<label class="tg"><input type="checkbox" id="tW" checked> '+(k==='home'?'Session done':'Workout done')+'</label>'+(r?'<label class="tg"><input type="checkbox" id="tR" checked> Run '+LET[w.run]+' done</label>':'');
+  $('home').style.display='none';$('calWrap').style.display='none';$('sess').classList.add('on');$('dock').hidden=false;scrollTo(0,0)}
+function closeS(){cur=null;$('sess').classList.remove('on');$('dock').hidden=true;$('home').style.display='';$('calWrap').style.display='';render();scrollTo(0,0)}
+function ask(t,p,yes,cb){$('mT').textContent=t;$('mP').textContent=p;$('mYes').textContent=yes;$('modal').classList.add('on');$('mYes').onclick=()=>{$('modal').classList.remove('on');cb()};$('mNo').onclick=()=>$('modal').classList.remove('on')}
+$('pick').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)openS(b.dataset.k)});
+$('back').onclick=closeS;$('openCal').onclick=showCal;$('calBack').onclick=hideCal;
+$('logBtn').onclick=()=>{
+  const w=$('tW')?.checked,r=$('tR')?.checked||false;if(!w&&!r)return closeS();
+  if(!S.start)S.start=ymd(new Date());roll();
+  S.logs.push({day:today(),wk:S.week,k:cur,w,r,ts:Date.now()});
+  if(cur==='full'&&r&&S.week===11)S.done=true;
+  save();closeS()};
+$('advance').onclick=()=>ask('Start week '+(S.week+1)+' now?','You hit this week\'s target. Moving on early is fine if your Achilles and back feel good.','Start it',()=>{
+  S.history.push({wk:S.week,from:S.blockStart,pass:true,early:true});S.week++;S.blockStart=today();save();render()});
+$('undo').onclick=()=>{if(!S.logs.length)return;ask('Undo last log?','This removes your most recent logged session.','Undo',()=>{const l=S.logs.pop();if(l.k==='full'&&l.wk===11)S.done=false;save();render()})};
+$('reset').onclick=()=>ask('Reset the whole plan?','This clears every logged session and starts again at week 1.','Reset',()=>{S=fresh();save();render()});
+if(roll())save();render();
+addEventListener("visibilitychange",()=>{if(!document.hidden&&roll()){save()}if(!document.hidden&&!cur)render()});
+$('backup').onclick=()=>{$('bkT').value=JSON.stringify(S);$('bkMsg').textContent='';$('bk').classList.add('on')};
+$('bkClose').onclick=()=>$('bk').classList.remove('on');
+$('bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('bkT').value);$('bkMsg').textContent='Copied.'}catch(e){$('bkT').select();$('bkMsg').textContent='Select all and copy.'}};
+$('bkRestore').onclick=()=>{try{const v=JSON.parse($('bkT').value);if(!v||!Array.isArray(v.logs))throw 0;S=Object.assign(fresh(),v);roll();save();render();$('bkMsg').textContent='Restored.'}catch(e){$('bkMsg').textContent='That doesn\'t look like a backup.'}};
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
