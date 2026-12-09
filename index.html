@@ -195,10 +195,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
-const fresh=()=>({start:null,week:1,blockStart:1,logs:[],history:[],done:false});
+const DAY1='2026-12-10';
+const fresh=()=>({start:DAY1,week:1,blockStart:1,logs:[],history:[],done:false});
 let S=fresh(),cur=null;
 try{const l=localStorage.getItem(KEY);if(l)S=Object.assign(fresh(),JSON.parse(l))}catch(e){}
-const today=()=>S.start?Math.round((parse(ymd(new Date()))-parse(S.start))/864e5)+1:1;
+if(!S.start||S.start<DAY1)S=fresh();
+const today=()=>Math.round((parse(ymd(new Date()))-parse(S.start))/864e5)+1;
+const dayTxt=d=>d<1?(d===0?'Starts tomorrow':'Starts '+S.start):'Day '+d;
 const runFor=(w,k)=>W[k].run==null?null:RUNS[w-1][W[k].run];
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
@@ -206,19 +209,19 @@ function save(){
 function block(from){return S.logs.filter(l=>l.day>=from&&l.day<=from+6)}
 function counts(from){const b=block(from);return{w:b.filter(l=>l.w&&l.k!=='home').length,r:b.filter(l=>l.r).length}}
 function roll(){
-  if(!S.start)return false;let ch=false;const d=today();
+  let ch=false;const d=today();
   while(d>S.blockStart+6){const c=counts(S.blockStart),pass=c.w>=2&&c.r>=2;
     S.history.push({wk:S.week,from:S.blockStart,pass});if(pass&&S.week<11)S.week++;S.blockStart+=7;ch=true}
   return ch}
 function render(){
   const d=today(),c=counts(S.blockStart);
   $('wkTitle').textContent=S.done?'5k done':'Week '+S.week+' of 11';
-  $('dayLbl').textContent=S.start?'Day '+d:'Day 1';
+  $('dayLbl').textContent=dayTxt(d);
   $('bw').style.width=Math.min(100,c.w*50)+'%';$('br').style.width=Math.min(100,c.r*50)+'%';
   $('nw').textContent=c.w+'/2';$('nr').textContent=c.r+'/2';
   const end=S.blockStart+6,met=c.w>=2&&c.r>=2;
-  $('tgtNote').textContent=!S.start?'Day 1 starts when you log your first session.':(WKNOTE[S.week]?WKNOTE[S.week]+' ':'')+'This week runs Day '+S.blockStart+'–'+end+'.';
-  const nl=$('nextLine');nl.hidden=!S.start||S.done;
+  $('tgtNote').textContent=d<1?'Day 1 is Thursday 10 December.':(WKNOTE[S.week]?WKNOTE[S.week]+' ':'')+'This week runs Day '+S.blockStart+'–'+end+'.';
+  const nl=$('nextLine');nl.hidden=d<1||S.done;
   nl.textContent=met?'Target met. Week '+Math.min(11,S.week+1)+' starts after Day '+end+'.':'Miss the target by Day '+end+' and this week repeats. That\'s normal.';
   $('advance').hidden=!(met&&S.week<11&&!S.done);
   $('pick').innerHTML=['upper','lower','full'].map(k=>{const r=runFor(S.week,k);
@@ -226,7 +229,6 @@ function render(){
     +'<button class="btn home" data-k="home"><h3>Home Mobility &amp; Rehab</h3><small>Optional · doesn\'t count toward the target</small></button>';
   renderCal()}
 function renderCal(){
-  if(!S.start){$('cal').innerHTML='<p class="muted">Your days will appear here once you log your first session.</p>';return}
   const rows=[{wk:S.week,from:S.blockStart,res:'Days '+S.blockStart+'–'+(S.blockStart+6)}];
   $('cal').innerHTML=rows.map(r=>'<div class="wkrow"><div class="lbl"><span>Week '+r.wk+'</span><span>'+r.res+'</span></div>'+grid(r.from)+'</div>').join('')}
 const NAME={upper:'Upper Body',lower:'Lower Body',full:'Full Body',home:'Home Mobility'},AB={upper:'U',lower:'L',full:'F',home:'H'};
@@ -235,8 +237,8 @@ function grid(from){const d=today();return '<div class="days">'+Array.from({leng
   return '<div class="d'+(ls.length?' done':'')+(n===d?' today':'')+'"><b>Day '+n+'</b><span class="tk">'+t+'</span></div>'}).join('')+'</div>'}
 function renderFull(){
   const runs=S.logs.filter(l=>l.r).length,wo=S.logs.filter(l=>l.w&&l.k!=='home').length;
-  $('stats').innerHTML='<div class="stat"><b>'+(S.start?today():0)+'</b><span>days in</span></div><div class="stat"><b>'+wo+'</b><span>workouts</span></div><div class="stat"><b>'+runs+'</b><span>runs</span></div>';
-  if(!S.start){$('calFull').innerHTML='<p class="muted">Nothing logged yet. Day 1 starts with your first session.</p>';return}
+  $('stats').innerHTML='<div class="stat"><b>'+Math.max(0,today())+'</b><span>days in</span></div><div class="stat"><b>'+wo+'</b><span>workouts</span></div><div class="stat"><b>'+runs+'</b><span>runs</span></div>';
+  if(today()<1&&!S.logs.length){$('calFull').innerHTML='<p class="muted">Nothing logged yet. Day 1 is Thursday 10 December.</p>';return}
   const rows=S.history.map(h=>({wk:h.wk,from:h.from,res:h.pass?(h.early?'Moved on early ✓':'Passed ✓'):'Repeated',now:false})).concat([{wk:S.week,from:S.blockStart,res:'This week',now:true}]);
   $('calFull').innerHTML=rows.reverse().map(r=>{const ls=S.logs.filter(l=>l.day>=r.from&&l.day<=r.from+6).sort((a,b)=>a.day-b.day||a.ts-b.ts);
     const c=counts(r.from);
@@ -248,7 +250,7 @@ function hideCal(){$('calv').classList.remove('on');$('home').style.display='';$
 function openS(k){
   cur=k;const w=W[k],r=runFor(S.week,k);
   $('sTitle').textContent=w.t;
-  $('sSub').textContent=k==='home'?'25–30 min · no equipment needed':'Week '+S.week+' · Day '+today()+(r?' · with Run '+LET[w.run]:'');
+  $('sSub').textContent=k==='home'?'25–30 min · no equipment needed':'Week '+S.week+' · '+dayTxt(today())+(r?' · with Run '+LET[w.run]:'');
   const run=r?'<section class="run"><h2>Run '+LET[w.run]+(w.order==='before'?' · do this first':' · after the workout')+'</h2>'+
     '<div class="main">'+esc(r)+'</div><ul><li>Warm-up: 5 min brisk walk + calf hold 3 × 30–45 s per leg</li><li>Easy pace: 4–5/10, about 8.5–9 km/h. Harder? Lengthen the walks.</li>'+
     (/strides/.test(r)?'<li>Strides: 15 s smooth and quick, full walk back between each.</li>':'')+'<li>Cool-down: 5 min walk</li></ul></section>':'';
@@ -262,7 +264,7 @@ $('pick').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b
 $('back').onclick=closeS;$('openCal').onclick=showCal;$('calBack').onclick=hideCal;
 $('logBtn').onclick=()=>{
   const w=$('tW')?.checked,r=$('tR')?.checked||false;if(!w&&!r)return closeS();
-  if(!S.start)S.start=ymd(new Date());roll();
+  if(today()<1){closeS();return ask('Not yet','Your plan starts tomorrow, Thursday 10 December. That\'s Day 1.','OK',()=>{})}roll();
   S.logs.push({day:today(),wk:S.week,k:cur,w,r,ts:Date.now()});
   if(cur==='full'&&r&&S.week===11)S.done=true;
   save();closeS()};
